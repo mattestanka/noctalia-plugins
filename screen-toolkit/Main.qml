@@ -311,16 +311,13 @@ function clearPaletteResult() {
         id: detectRecorderProc
         stdout: StdioCollector {}
         onExited: {
-            var path = detectRecorderProc.stdout.text.trim()
+            var found = detectRecorderProc.stdout.text.trim() === "gpu-screen-recorder"
+                          ? "gpu-screen-recorder" : ""
             if (pluginApi) {
-                pluginApi.pluginSettings.detectedRecorder =
-                    path.endsWith("wl-screenrec") ? "wl-screenrec" :
-                    path.endsWith("wf-recorder")  ? "wf-recorder"  : ""
+                pluginApi.pluginSettings.detectedRecorder = found
                 pluginApi.saveSettings()
             }
-            root.detectedRecorder =
-                path.endsWith("wl-screenrec") ? "wl-screenrec" :
-                path.endsWith("wf-recorder")  ? "wf-recorder"  : ""
+            root.detectedRecorder = found
         }
     }
     Process {
@@ -678,7 +675,7 @@ function clearPaletteResult() {
         root._detectedLangs = []
         detectLangsProc.exec({ command:    ["bash", "-c", "tesseract --list-langs 2>/dev/null | tail -n +2"] })
         detectTransProc.exec({ command:    ["bash", "-c", "which trans 2>/dev/null"] })
-        detectRecorderProc.exec({ command: ["bash", "-c", "which wl-screenrec 2>/dev/null || which wf-recorder 2>/dev/null"] })
+        detectRecorderProc.exec({ command: ["bash", "-c", "if command -v gpu-screen-recorder >/dev/null 2>&1 || (command -v flatpak >/dev/null 2>&1 && flatpak list --app 2>/dev/null | grep -q 'com.dec05eba.gpu_screen_recorder'); then echo gpu-screen-recorder; fi"] })
     }
     function annotateScreenshotCmd(overlayTmpFile) {
         var dir   = U.screenshotDir(root._home, pluginApi?.pluginSettings?.screenshotPath)

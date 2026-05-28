@@ -64,7 +64,7 @@ When recording is active, the plugin icon shows a red pulsing dot. Clicking the 
 * `curl` — network requests
 * `ffmpeg` — video processing
 * `jq` — JSON parsing
-* `wl-screenrec` (preferred) or `wf-recorder` (fallback)
+* `gpu-screen-recorder` — hardware-accelerated screen recording backend (native package or the `com.dec05eba.gpu_screen_recorder` Flatpak)
 * `python3` + PyGObject (system file picker support)
 * `xdg-desktop-portal` (File picker for Pin Image/Video)
 
@@ -87,7 +87,7 @@ When recording is active, the plugin icon shows a red pulsing dot. Clicking the 
 ### Arch Linux
 
 ```bash
-sudo pacman -S grim slurp hyprpicker wl-clipboard tesseract tesseract-data-eng imagemagick zbar curl translate-shell ffmpeg jq wl-screenrec python python-gobject xdg-desktop-portal
+sudo pacman -S grim slurp hyprpicker wl-clipboard tesseract tesseract-data-eng imagemagick zbar curl translate-shell ffmpeg jq gpu-screen-recorder python python-gobject xdg-desktop-portal
 yay -S gifski
 ```
 
@@ -101,7 +101,7 @@ cargo install gifski
 ### Fedora
 
 ```bash
-sudo dnf install grim slurp hyprpicker wl-clipboard tesseract tesseract-langpack-eng ImageMagick zbar curl translate-shell ffmpeg jq wl-screenrec python3 python3-gobject xdg-desktop-portal
+sudo dnf install grim slurp hyprpicker wl-clipboard tesseract tesseract-langpack-eng ImageMagick zbar curl translate-shell ffmpeg jq gpu-screen-recorder python3 python3-gobject xdg-desktop-portal
 cargo install gifski
 ```
 
@@ -110,7 +110,7 @@ cargo install gifski
 ```nix
 environment.systemPackages = with pkgs; [
   grim slurp hyprpicker wl-clipboard tesseract imagemagick zbar curl
-  translate-shell wl-screenrec ffmpeg gifski jq
+  translate-shell gpu-screen-recorder ffmpeg gifski jq
   python3 python3Packages.pygobject xdg-desktop-portal
 ];
 ```
@@ -304,8 +304,8 @@ Ensure:
 
 Check:
 
-* `wl-screenrec` or `wf-recorder` is installed
-* Your compositor supports screen capture
+* `gpu-screen-recorder` is installed (native package or the `com.dec05eba.gpu_screen_recorder` Flatpak)
+* Your GPU drivers support hardware encoding (VAAPI / NVENC) and your compositor supports screen capture
 
 ---
 

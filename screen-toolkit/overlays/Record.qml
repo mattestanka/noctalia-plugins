@@ -25,7 +25,7 @@ Item {
     property bool   audioOutput:   false
     property bool   audioInput:    false
     property bool   includeCursor: false
-    property string _recorderBin:  "wl-screenrec"
+    property string _recorderBin:  "gpu-screen-recorder"
     readonly property int gifMaxSeconds: pluginApi?.pluginSettings?.gifMaxSeconds ?? 30
     readonly property string _scriptPath: {
         var url = Qt.resolvedUrl("../scripts/record.sh").toString()
@@ -54,8 +54,7 @@ Item {
         root.uiX = uiOffsetX || 0
         root.uiY = uiOffsetY || 0
         root._primaryScreen = screen ?? Quickshell.screens[0] ?? null
-        root._recorderBin = (pluginApi?.mainInstance?.detectedRecorder === "wf-recorder")
-                            ? "wf-recorder" : "wl-screenrec"
+        root._recorderBin = "gpu-screen-recorder"
         root.region      = regionStr
         root.mp4Path     = "/tmp/screen-toolkit-record-" + Date.now() + ".mp4"
         root.gifPath     = ""
@@ -63,27 +62,26 @@ Item {
         root._elapsed    = 0
         root._frameToken = 0
         elapsedTimer.start()
-        var cmd
-        if (root._recorderBin === "wf-recorder") {
-            cmd = "wf-recorder -g " + U.shellEscape(regionStr) +
-                  (root.audioOutput
-                      ? " -a=$(pactl get-default-sink 2>/dev/null).monitor"
-                      : root.audioInput
-                          ? " -a=$(pactl get-default-source 2>/dev/null)"
-                          : "") +
-                  " -f " + U.shellEscape(root.mp4Path) + " 2>/dev/null" +
-                  "; [ -s " + U.shellEscape(root.mp4Path) + " ] && exit 0 || exit 1"
-        } else {
-            cmd = "wl-screenrec -g " + U.shellEscape(regionStr) +
-                  (root.includeCursor ? "" : " --no-cursor") +
-                  (root.audioOutput
-                      ? " --audio --audio-device $(pactl get-default-sink 2>/dev/null).monitor"
-                      : root.audioInput
-                          ? " --audio --audio-device $(pactl get-default-source 2>/dev/null)"
-                          : "") +
-                  " -f " + U.shellEscape(root.mp4Path) + " 2>/dev/null" +
-                  "; [ -s " + U.shellEscape(root.mp4Path) + " ] && exit 0 || exit 1"
-        }
+        // gpu-screen-recorder region capture (v5+): geometry is passed directly to -w as
+        // WxH+X+Y in absolute compositor coordinates. The region must lie within a single
+        // monitor; slurp emits coordinates in the same global space, so they line up.
+        var regionFlag = root.regionW + "x" + root.regionH + "+" + root.regionX + "+" + root.regionY
+        var audioFlag  = root.audioOutput
+                            ? " -a default_output -ac opus"
+                            : root.audioInput
+                                ? " -a default_input -ac opus"
+                                : ""
+        var flags = "-w " + regionFlag +
+                    " -f 60 -k h264 -q very_high -cr limited" +
+                    " -cursor " + (root.includeCursor ? "yes" : "no") +
+                    audioFlag +
+                    " -o " + U.shellEscape(root.mp4Path)
+        var cmd = "if command -v gpu-screen-recorder >/dev/null 2>&1; then " +
+                  "gpu-screen-recorder " + flags + " 2>/dev/null; " +
+                  "elif command -v flatpak >/dev/null 2>&1 && flatpak list --app 2>/dev/null | grep -q 'com.dec05eba.gpu_screen_recorder'; then " +
+                  "flatpak run --command=gpu-screen-recorder --file-forwarding com.dec05eba.gpu_screen_recorder " + flags + " 2>/dev/null; " +
+                  "fi; " +
+                  "[ -s " + U.shellEscape(root.mp4Path) + " ] && exit 0 || exit 1"
         wfRecorderProc.exec({ command: ["bash", "-c", cmd] })
     }
     function stopRecording() {
@@ -138,8 +136,8 @@ Item {
         id: wfRecorderProc
         onExited: (code) => {
             elapsedTimer.stop()
-            var isCleanExit = (code === 0 || code === 130 || code === 2) ||
-                              (root._recorderBin === "wf-recorder" && code === 1)
+            // gpu-screen-recorder finalizes on SIGINT; wrapper returns 0 when the file is non-empty.
+            var isCleanExit = (code === 0 || code === 130 || code === 2)
             if (isCleanExit) {
                 root.recordState = "converting"
                 var tmpTs    = Qt.formatDateTime(new Date(), "yyyy-MM-dd_HH-mm-ss")

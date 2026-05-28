@@ -86,7 +86,16 @@ case "$ACTION" in
     BIN="${2:-}"
     [ -n "$BIN" ] || { echo "ERROR: stop: missing <recorder-bin>" >&2; exit 1; }
     _require pkill
-    pkill -INT "$BIN" 2>/dev/null || true
+    if [ "$BIN" = "gpu-screen-recorder" ]; then
+        # Process name "gpu-screen-recorder" exceeds pkill's 15-char comm match, so
+        # match the full command line, anchored so we don't hit the bash wrapper.
+        # SIGINT makes gpu-screen-recorder finalize and flush the output file cleanly.
+        pkill -INT -f '^(/.*/)?gpu-screen-recorder' 2>/dev/null \
+            || pkill -INT -f 'com\.dec05eba\.gpu_screen_recorder' 2>/dev/null \
+            || true
+    else
+        pkill -INT "$BIN" 2>/dev/null || true
+    fi
     ;;
   *)
     echo "ERROR: unknown action '${ACTION}'. Expected: thumb | convert-mp4 | convert-gif | stop" >&2
